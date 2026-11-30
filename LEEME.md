@@ -1,5 +1,7 @@
 # Instalación en IONOS
 
+Con acceso SSH, lo más rápido es lanzar desde la carpeta del proyecto en tu ordenador `bash desplegar-ionos.sh`. Pide servidor, usuario y carpeta, sube la plataforma y la deja lista para el instalador. Sirve también para actualizar: conserva configuración, documentos, fotos y .htaccess, y hace una copia de seguridad antes.
+
 El manual completo con capturas está en docs/manual.md. Dentro del panel, "Ayuda y tutorial" ofrece recorridos guiados.
 
 1. En el panel de IONOS crea una base de datos MySQL (Hosting > Bases de datos) y anota: nombre de host, nombre de la base, usuario y contraseña.

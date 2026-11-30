@@ -14,6 +14,12 @@ $h = ($ev['status'] === 'draft' ? '<div class="notice">Vista previa. Este evento
     . ($ev['vname'] ? '<li><span>Dónde</span><b>' . e($ev['vname']) . '</b>' . ($ev['vaddress'] || $ev['city'] ? '<em>' . e(trim($ev['vaddress'] . ', ' . $ev['city'], ', ')) . '</em>' : '') . ($ev['maps_url'] ? '<a href="' . e($ev['maps_url']) . '" target="_blank" rel="noopener">Cómo llegar</a>' : '') . '</li>' : '')
     . ($ev['pname'] ? '<li><span>Con</span><b>' . e($ev['pname']) . '</b>' . ($ev['speciality'] ? '<em>' . e($ev['speciality']) . '</em>' : '') . '</li>' : '') . '</ul>'
     . ($ev['description'] ? '<div class="prose">' . nl2br(e($ev['description'])) . '</div>' : '');
+$gal = array_values(array_filter(event_images($ev['id']), fn($im) => $im['file'] !== $ev['image']));
+if ($gal) {
+    $h .= '<div class="gallery n' . min(4, count($gal)) . '">';
+    foreach ($gal as $im) $h .= '<a href="' . e(base_path() . '/uploads/' . $im['file']) . '" data-zoom' . ($im['caption'] ? ' title="' . e($im['caption']) . '"' : '') . '><img loading="lazy" src="' . e(base_path() . '/uploads/' . $im['file']) . '" alt="' . e($im['caption'] ?: $ev['title']) . '"></a>';
+    $h .= '</div>';
+}
 $inc = array_filter(array_map('trim', explode("\n", (string)$ev['includes'])));
 if ($inc) $h .= '<h2>Qué incluye</h2><ul class="incl">' . implode('', array_map(fn($l) => '<li>' . e($l) . '</li>', $inc)) . '</ul>';
 $h .= '</div><aside class="book" id="reservar">';
@@ -45,4 +51,4 @@ if (!$onSale || !$types || $left === 0) {
         . '<div class="sum"><span>Total</span><b id="total">0,00 €</b></div><button class="cta wide" id="buybtn" disabled>Elige tus entradas</button><p class="safe">Recibirás la confirmación por correo al momento.</p></form>';
 }
 $h .= '</aside></div></article>' . ($onSale && $types && $left !== 0 ? '<a class="stickybar" href="#reservar"><span>' . (($mp = min_price($ev['id'])) > 0 ? 'Desde ' . money($mp) : 'Gratuito') . '</span><b>Reservar</b></a>' : '');
-site_page($ev['title'], $h, ['desc' => $ev['subtitle'] ?: mb_strimwidth((string)$ev['description'], 0, 150, '…'), 'image' => $ev['image'] ? abs_url('uploads/' . $ev['image']) : '', 'noindex' => $ev['status'] === 'draft']);
+site_page($ev['title'], $h, ['desc' => $ev['subtitle'] ?: mb_strimwidth((string)$ev['description'], 0, 150, '…'), 'image' => $ev['image'] ? upload_url($ev['image']) : '', 'noindex' => $ev['status'] === 'draft' || event_private($ev)]);

@@ -51,11 +51,28 @@
   // Control de acceso con lector QR
   var CK = window.CHECKIN;
   if (CK) {
-    var res = $('#result'), cin = $('#cin'), call = $('#call'), busy = false, lastCode = '', lastAt = 0, resetT;
+    var res = $('#result'), cin = $('#cin'), call = $('#call'), busy = false, lastCode = '', lastAt = 0, resetT, flashT, actx = null;
+    // Lector independiente: aviso sonoro, pantalla siempre encendida y lista al dia aunque validen varios moviles a la vez
+    var beep = function (ok) {
+      try {
+        if (!actx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = new AC(); }
+        var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = ok ? 880 : 240; g.gain.value = 0.15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + (ok ? 0.12 : 0.35));
+      } catch (x) {}
+    };
+    var awake = function () { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (x) {} };
+    if (CK.auto) { awake(); document.addEventListener('visibilitychange', awake); }
+    if (CK.state) setInterval(function () {
+      if (document.hidden || busy) return;
+      fetch(CK.state, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+        cin.textContent = j.counts.in; call.textContent = j.counts.all;
+        $$('#att tr').forEach(function (tr) { var used = j.used.indexOf(tr.dataset.code) >= 0; tr.classList.toggle('in', used); var b = $('.act', tr); if (b) b.textContent = used ? 'Deshacer' : 'Dar entrada'; });
+      }).catch(function () {});
+    }, 15000);
     var show = function (level, title, text) {
       res.className = 'result ' + level; res.innerHTML = '<b></b><span></span>';
       res.firstChild.textContent = title; res.lastChild.textContent = text;
       if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(level === 'ok' ? 80 : [80, 60, 80]);
+      if (CK.auto) { beep(level === 'ok'); document.body.className = 'door flash-' + level; clearTimeout(flashT); flashT = setTimeout(function () { document.body.className = 'door'; }, 1200); }
       clearTimeout(resetT);
       resetT = setTimeout(function () { res.className = 'result idle'; res.innerHTML = '<b>Listo para leer</b><span>Apunta la cámara al código QR de la entrada</span>'; }, 6000);
     };
@@ -96,15 +113,59 @@
       }
       setTimeout(function () { loop(detector); }, 220);
     };
-    if (start) start.addEventListener('click', function () {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { show('err', 'Cámara no disponible', 'Este navegador no permite usar la cámara. Escribe el código a mano.'); return; }
+    var camOn = false, startCam = function () {
+      if (camOn) return; camOn = true;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { show('err', 'Cámara no disponible', 'Este navegador no permite usar la cámara. Escribe el código a mano.'); camOn = false; return; }
       navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (stream) {
         video.srcObject = stream; video.style.display = 'block'; video.play(); start.style.display = 'none';
         if ('BarcodeDetector' in window) { try { loop(new window.BarcodeDetector({ formats: ['qr_code'] })); return; } catch (x) {} }
         var sc = document.createElement('script'); sc.src = CK.jsqr; sc.onload = function () { loop(null); }; document.head.appendChild(sc);
-      }).catch(function () { show('err', 'Sin permiso de cámara', 'Permite el acceso a la cámara en el navegador o escribe el código a mano.'); });
-    });
+      }).catch(function () { camOn = false; show('err', 'Sin permiso de cámara', 'Permite el acceso a la cámara en el navegador o escribe el código a mano.'); });
+    };
+    if (start) start.addEventListener('click', startCam);
+    // En el lector independiente la camara arranca sola si el navegador ya tiene permiso
+    if (start && CK.auto && navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'camera' }).then(function (p) { if (p.state === 'granted') startCam(); }).catch(function () {});
   }
+
+  // Fotos: las imagenes grandes se reducen en el navegador antes de subirlas, para que no fallen por tamano
+  $$('input[type=file][data-resize]').forEach(function (inp) {
+    if (typeof DataTransfer === 'undefined' || !inp.form) return;
+    var max = parseInt(inp.dataset.resize, 10) || 2000, pending = 0, btn = inp.form.querySelector('button.primary, button');
+    inp.form.addEventListener('submit', function (e) { if (pending) e.preventDefault(); });
+    inp.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(inp.files || []), out = [], label = btn ? btn.textContent : '';
+      if (!files.length) return;
+      pending = files.length; if (btn) { btn.disabled = true; btn.textContent = 'Preparando fotos…'; }
+      var finish = function () {
+        if (--pending > 0) return;
+        try { var dt = new DataTransfer(); out.forEach(function (f) { if (f) dt.items.add(f); }); inp.files = dt.files; } catch (x) {}
+        if (btn) { btn.disabled = false; btn.textContent = label; }
+      };
+      files.forEach(function (f, i) {
+        out[i] = f;
+        if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { finish(); return; }
+        var img = new Image(), u = URL.createObjectURL(f);
+        img.onload = function () {
+          var k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          if (k === 1 && f.size < 1500000) { URL.revokeObjectURL(u); finish(); return; }
+          var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+          c.toBlob(function (b) { if (b && b.size < f.size) out[i] = new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }); finish(); }, 'image/jpeg', 0.86);
+        };
+        img.onerror = function () { URL.revokeObjectURL(u); finish(); };
+        img.src = u;
+      });
+    });
+  });
+
+  // Galeria de fotos del evento: al tocar una foto se abre a pantalla completa
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-zoom]'); if (!a) return;
+    e.preventDefault();
+    var o = document.createElement('div'); o.className = 'zoom'; o.innerHTML = '<img alt=""><span></span>';
+    o.firstChild.src = a.href; o.lastChild.textContent = a.title || '';
+    o.addEventListener('click', function () { o.remove(); }); document.body.appendChild(o);
+  });
 
   // Tutorial guiado: resalta un elemento de la pantalla y lo explica, paso a paso y entre pantallas
   var TOURS = window.TOURS;

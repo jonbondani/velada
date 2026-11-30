@@ -1,6 +1,6 @@
 # Referencia del servidor MCP
 
-Generado automáticamente con `php app/cli/mcp-doc.php` (versión 1.2.0). No editar a mano.
+Generado automáticamente con `php app/cli/mcp-doc.php` (versión 1.3.0). No editar a mano.
 
 ## Recursos
 
@@ -9,6 +9,7 @@ Cada recurso está protegido por el mismo permiso que su sección del panel.
 | Recurso | Qué es | Sección del panel que da acceso | Se puede modificar |
 | --- | --- | --- | --- |
 | `eventos` | Eventos | Eventos | Sí, con permiso de gestión |
+| `fotos_evento` | Fotos de la galería de cada evento | Eventos | No, solo consulta |
 | `tipos_entrada` | Tipos de entrada de un evento | Eventos | Sí, con permiso de gestión |
 | `montaje` | Montaje, mobiliario y decoración de un evento | Eventos | Sí, con permiso de gestión |
 | `tareas` | Tareas de un evento | Eventos | Sí, con permiso de gestión |
@@ -54,6 +55,9 @@ Nunca se exponen: `settings`, `login_attempts`, `ai_tokens`, `ai_log`, `pageview
 | `cancelar_reserva` | Cancela una reserva que aún no se ha pagado y libera sus plazas. | Cambio delicado |
 | `devolver_reserva` | Devuelve una reserva pagada: anula sus entradas y emite factura rectificativa. No se puede deshacer. Pide confirmación expresa a la persona antes de usarla. | Cambio delicado |
 | `reenviar_correo_reserva` | Vuelve a enviar a la clienta sus entradas (si está pagada) o las instrucciones de pago (si está pendiente). | Cambio |
+| `emitir_entradas` | Crea de una vez un lote de entradas con su código QR para un evento, sin pasar por la web: invitaciones, ventas en persona o eventos privados. Comprueba el aforo igual que la web. Devuelve cada entrada con su código y el enlace que se puede enviar a la asistente. | Cambio |
+| `enviar_entrada` | Envía por correo una entrada suelta, con el enlace a su código QR. Opcionalmente cambia antes el nombre de la asistente. Es un correo real: pide confirmación antes. | Cambio delicado |
+| `publicar_en_red` | Publica ahora en Instagram o Facebook una publicación ya preparada (texto y, si la lleva, imagen del editor del panel). Solo funciona con cuentas conectadas por API. Es una publicación real y pública: pide confirmación antes. | Cambio delicado |
 | `validar_entrada` | Da entrada a una asistente a partir del código de su entrada o de la dirección de su QR. Con "deshacer" verdadero se anula una validación hecha por error. | Cambio |
 | `registrar_pago_factura` | Anota un pago, total o parcial, de una factura de proveedor. Solo registra el pago: no mueve dinero. | Cambio |
 | `generar_liquidacion` | Calcula y crea la liquidación de un evento con partner: su porcentaje sobre la venta sin IVA más el importe fijo acordado. | Cambio |
@@ -68,11 +72,11 @@ Cada perfil ve solo las herramientas que su permiso admite. Una conexión de sol
 
 | Perfil | Consulta | Además puede modificar |
 | --- | --- | --- |
-| Administración | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, reservas, lineas_reserva, entradas, facturas_emitidas, facturas_proveedor, pagos, liquidaciones, cuentas_redes, publicaciones, metricas_redes, codigos_descuento, opiniones, usuarios, correos_enviados, actividad | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, facturas_proveedor, cuentas_redes, publicaciones, metricas_redes, codigos_descuento |
-| Dirección | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, reservas, lineas_reserva, entradas, facturas_emitidas, facturas_proveedor, pagos, liquidaciones, cuentas_redes, publicaciones, metricas_redes, codigos_descuento, opiniones, correos_enviados, actividad | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, facturas_proveedor, cuentas_redes, publicaciones, metricas_redes, codigos_descuento |
-| Gestión de eventos | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, reservas, lineas_reserva, entradas, cuentas_redes, publicaciones, metricas_redes, codigos_descuento, opiniones | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, clientas |
-| Finanzas | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, reservas, lineas_reserva, entradas, facturas_emitidas, facturas_proveedor, pagos, liquidaciones, opiniones | partners, proveedores, facturas_proveedor |
-| Marketing y redes | eventos, tipos_entrada, montaje, tareas, personal_evento, clientas, reservas, lineas_reserva, entradas, cuentas_redes, publicaciones, metricas_redes, codigos_descuento, opiniones | cuentas_redes, publicaciones, metricas_redes, codigos_descuento |
-| Proveedores y montaje | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, proveedores |
-| Taquilla y accesos | eventos, tipos_entrada, montaje, tareas, personal_evento, reservas, lineas_reserva, entradas | Nada |
-| Partner (externo) | eventos, tipos_entrada, montaje, tareas, personal_evento | Nada |
+| Administración | eventos, fotos_evento, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, reservas, lineas_reserva, entradas, facturas_emitidas, facturas_proveedor, pagos, liquidaciones, cuentas_redes, publicaciones, metricas_redes, codigos_descuento, opiniones, usuarios, correos_enviados, actividad | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, facturas_proveedor, cuentas_redes, publicaciones, metricas_redes, codigos_descuento |
+| Dirección | eventos, fotos_evento, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, reservas, lineas_reserva, entradas, facturas_emitidas, facturas_proveedor, pagos, liquidaciones, cuentas_redes, publicaciones, metricas_redes, codigos_descuento, opiniones, correos_enviados, actividad | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, facturas_proveedor, cuentas_redes, publicaciones, metricas_redes, codigos_descuento |
+| Gestión de eventos | eventos, fotos_evento, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, reservas, lineas_reserva, entradas, cuentas_redes, publicaciones, metricas_redes, codigos_descuento, opiniones | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, clientas |
+| Finanzas | eventos, fotos_evento, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores, clientas, reservas, lineas_reserva, entradas, facturas_emitidas, facturas_proveedor, pagos, liquidaciones, opiniones | partners, proveedores, facturas_proveedor |
+| Marketing y redes | eventos, fotos_evento, tipos_entrada, montaje, tareas, personal_evento, clientas, reservas, lineas_reserva, entradas, cuentas_redes, publicaciones, metricas_redes, codigos_descuento, opiniones | cuentas_redes, publicaciones, metricas_redes, codigos_descuento |
+| Proveedores y montaje | eventos, fotos_evento, tipos_entrada, montaje, tareas, personal_evento, locales, partners, proveedores | eventos, tipos_entrada, montaje, tareas, personal_evento, locales, proveedores |
+| Taquilla y accesos | eventos, fotos_evento, tipos_entrada, montaje, tareas, personal_evento, reservas, lineas_reserva, entradas | Nada |
+| Partner (externo) | eventos, fotos_evento, tipos_entrada, montaje, tareas, personal_evento | Nada |

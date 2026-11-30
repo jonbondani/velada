@@ -42,7 +42,7 @@ function seed_demo() {
     $evId = []; $pdo = db();
     foreach ($events as $n => $E) {
         $start = $day($E[3], $E[4]);
-        $id = insert('events', ['slug' => slugify($E[0]), 'title' => $E[0], 'subtitle' => $E[1], 'category' => $E[2], 'starts_at' => $start, 'ends_at' => date('Y-m-d H:i:s', strtotime($start) + 3 * 3600), 'venue_id' => $venue[$E[5]], 'partner_id' => $partner[$E[6]],
+        $id = insert('events', ['slug' => slugify($E[0]), 'visibility' => 'public', 'title' => $E[0], 'subtitle' => $E[1], 'category' => $E[2], 'starts_at' => $start, 'ends_at' => date('Y-m-d H:i:s', strtotime($start) + 3 * 3600), 'venue_id' => $venue[$E[5]], 'partner_id' => $partner[$E[6]],
             'manager_id' => $admin, 'capacity' => $E[7], 'status' => $E[8], 'tax_pct' => 21, 'description' => $E[11], 'includes' => $E[12], 'partner_fee' => $n === 1 ? 300 : 0, 'created_at' => $day($E[3] - 40)]);
         $evId[] = $id; $tts = [];
         foreach ($E[9] as $i => $t) $tts[] = insert('ticket_types', ['event_id' => $id, 'name' => $t[0], 'price' => $t[1], 'quota' => $t[2], 'seats' => $t[3] ?? 1, 'max_per_order' => 6, 'active' => 1, 'sort' => $i]);

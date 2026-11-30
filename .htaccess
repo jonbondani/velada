@@ -1,9 +1,14 @@
 # Todas las direcciones pasan por index.php
 <IfModule mod_rewrite.c>
 RewriteEngine On
+# IONOS exige indicar la base. El instalador la ajusta si la plataforma va en una subcarpeta.
+RewriteBase /
 # Conserva la cabecera Authorization (la necesitan las conexiones de IA)
+RewriteCond %{HTTP:Authorization} .
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-# RewriteBase /
+# Calcula la carpeta de instalación para enviar a index.php con ruta absoluta, esté donde esté
+RewriteCond %{REQUEST_URI}::$0 ^(/.+)/(.*)::\2$
+RewriteRule .* - [E=BASE:%1]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^ index.php [L,QSA]
+RewriteRule ^ %{ENV:BASE}/index.php [L,QSA]
 </IfModule>

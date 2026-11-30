@@ -1,6 +1,6 @@
 <?php
 capture_utm(); expire_orders(); track('view', null, 'inicio');
-$evs = rows("SELECT e.*, v.name AS vname, v.city FROM events e LEFT JOIN venues v ON v.id=e.venue_id WHERE e.status='published' AND e.starts_at>=? ORDER BY e.starts_at", [now()]);
+$evs = rows("SELECT e.*, v.name AS vname, v.city FROM events e LEFT JOIN venues v ON v.id=e.venue_id WHERE e.status='published' AND e.visibility<>'private' AND e.starts_at>=? ORDER BY e.starts_at", [now()]);
 $card = function (array $ev, $feature = false) {
     $left = event_left($ev); $price = min_price($ev['id']);
     $tag = $left === 0 ? '<span class="tag dark">Completo</span>' : ($left !== null && $left <= max(3, (int)$ev['capacity'] * 0.15) ? '<span class="tag">Últimas ' . $left . ' plazas</span>' : '');

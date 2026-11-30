@@ -2,7 +2,8 @@
 // Control de acceso: lectura de entradas QR con la camara del movil o introduciendo el codigo
 need('checkin');
 $w = can('checkin', 'w');
-$evs = rows("SELECT id, title, starts_at FROM events WHERE status IN ('published','closed','done') AND starts_at>=? ORDER BY starts_at", [date('Y-m-d 00:00:00', time() - 2 * 86400)]);
+// Eventos proximos con ventas abiertas o cerradas, y tambien los borradores o privados para los que ya se han emitido entradas a mano
+$evs = rows("SELECT id, title, starts_at FROM events e WHERE status<>'cancelled' AND starts_at>=? AND (status IN ('published','closed','done') OR EXISTS (SELECT 1 FROM tickets t WHERE t.event_id=e.id)) ORDER BY starts_at", [date('Y-m-d 00:00:00', time() - 2 * 86400)]);
 $evId = (int)($_GET['ev'] ?? 0);
 $code0 = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($_GET['code'] ?? '')));
 if ($code0 && !$evId) $evId = (int)val('SELECT event_id FROM tickets WHERE code=?', [$code0]);
@@ -10,6 +11,11 @@ if (!$evId && $evs) $evId = (int)$evs[0]['id'];
 $ev = $evId ? row('SELECT * FROM events WHERE id=?', [$evId]) : null;
 $counts = fn($e) => checkin_counts($e);
 
+if (is_post() && ($_GET['act'] ?? '') === 'door' && $ev) {
+    need('checkin', 'w');
+    door_token($ev, true); flash('Enlace del lector renovado. El enlace anterior ha dejado de funcionar.');
+    redirect(url('admin/checkin', ['ev' => $evId]));
+}
 if (is_post()) {
     need('checkin', 'w');
     header('Content-Type: application/json; charset=utf-8');
@@ -30,5 +36,13 @@ foreach (rows("SELECT * FROM tickets WHERE event_id=? AND status<>'void' ORDER B
     $h .= '<tr data-code="' . e($t['code']) . '" class="' . ($t['status'] === 'used' ? 'in' : '') . '"><td><b>' . e($t['holder_name']) . '</b><br><span class="mute">' . e($t['type_name']) . '</span></td><td class="r">'
         . ($w ? '<button type="button" class="btn sm act">' . ($t['status'] === 'used' ? 'Deshacer' : 'Dar entrada') . '</button>' : ($t['status'] === 'used' ? badge('Ha entrado', 'green') : badge('Pendiente'))) . '</td></tr>';
 $h .= '</tbody></table></div></div>';
+if ($w) {
+    $door = abs_url('lector/' . door_token($ev));
+    $h .= panel('Lector para la puerta', '<div class="doorbox"><div class="qr" data-qr="' . e($door) . '"></div><div><p>Un lector a pantalla completa que funciona sin entrar en el panel. Ábrelo en el móvil que vaya a estar en la puerta, o pasa el enlace a quien reciba a las asistentes: solo sirve para validar las entradas de este evento.</p>'
+        . '<p class="mute small">En el móvil, usa "Añadir a pantalla de inicio" para tenerlo como una aplicación. El enlace caduca dos días después del evento.</p>'
+        . '<div class="btnrow">' . btn('Abrir lector', $door, 'primary') . '<button type="button" class="btn" data-copy="' . e($door) . '">Copiar enlace</button>'
+        . post_btn('Renovar enlace', url('admin/checkin', ['ev' => $evId, 'act' => 'door']), '', '¿Renovar el enlace? Los móviles que tengan el enlace actual dejarán de poder validar.') . '</div></div></div>', 'doorpanel')
+        . '<script src="' . asset('qrcode.js') . '"></script><script src="' . asset('tickets.js') . '"></script>';
+}
 $h .= '<script>window.CHECKIN={url:' . json_encode(url('admin/checkin', ['ev' => $evId])) . ',code:' . json_encode($code0) . ',jsqr:' . json_encode(asset('jsqr.js')) . '};</script>';
 admin_page('Accesos QR', $h);

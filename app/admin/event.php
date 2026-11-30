@@ -7,6 +7,8 @@ $ev = row('SELECT e.*, v.name AS vname, v.rental_cost, p.name AS pname, p.share_
 if (!$ev || ($u['role'] === 'partner' && (int)$ev['partner_id'] !== (int)$u['partner_id'])) redirect(url('admin/events'));
 $w = can('events', 'w');
 $tabsAll = ['resumen' => 'Resumen', 'entradas' => 'Entradas', 'montaje' => 'Montaje', 'tareas' => 'Tareas', 'personal' => 'Personal'];
+if ($w) $tabsAll['fotos'] = 'Fotos';
+if (can('orders', 'w')) $tabsAll['emitir'] = 'Emitir entradas';
 if (can('orders')) $tabsAll['asistentes'] = 'Asistentes';
 if (can('finance')) $tabsAll['presupuesto'] = 'Presupuesto';
 if (can('marketing')) $tabsAll['promo'] = 'Promoción';
@@ -19,8 +21,33 @@ $sharePct = (float)$ev['partner_share_pct'] > 0 ? (float)$ev['partner_share_pct'
 
 /* ---------- Acciones ---------- */
 $act = $_GET['act'] ?? '';
+if (is_post() && $act === 'issue') {
+    // Emitir un lote de entradas a mano: lo puede hacer quien gestiona ventas, aunque no gestione eventos
+    need('orders', 'w');
+    try {
+        $ord = issue_tickets($ev, (int)($_POST['tt'] ?? 0), (int)($_POST['qty'] ?? 0), ['method' => (string)($_POST['method'] ?? 'invite'), 'name' => $_POST['name'] ?? '', 'email' => $_POST['email'] ?? '', 'notify' => !empty($_POST['notify']),
+            'names' => preg_split('/\R/u', (string)($_POST['names'] ?? '')), 'notes' => (string)($_POST['notes'] ?? ''), 'type_name' => $_POST['type_name'] ?? '', 'type_price' => $_POST['type_price'] ?? 0]);
+        flash('Entradas emitidas. Ya puedes enviarlas o imprimirlas.');
+        redirect(url('admin/orders', ['id' => $ord['id'], 'do' => 'tickets']));
+    } catch (RuntimeException $e) { flash($e->getMessage(), 'err'); $_SESSION['old_issue'] = $_POST; redirect($self(['tab' => 'emitir'])); }
+}
 if (is_post() && $act !== '') {
     need('events', 'w');
+    if (in_array($act, ['photos', 'photodel', 'photocover', 'photomove', 'photocap'], true)) {
+        $img = row('SELECT * FROM event_images WHERE id=? AND event_id=?', [(int)($_GET['p'] ?? 0), $id]);
+        if ($act === 'photos') {
+            [$saved, $errs] = upload_many('fotos', ROOT . '/uploads', ['jpg', 'png', 'webp']);
+            foreach ($saved as $f) event_image_add($id, $f);
+            if ($saved && !$ev['image']) q('UPDATE events SET image=? WHERE id=?', [$saved[0], $id]);
+            if ($saved) flash(count($saved) === 1 ? 'Foto añadida.' : count($saved) . ' fotos añadidas.');
+            if ($errs) flash(implode(' ', $errs), 'err');
+            if (!$saved && !$errs) flash('Elige al menos una foto.', 'err');
+        } elseif ($img && $act === 'photodel') { event_image_delete($img); flash('Foto eliminada.'); }
+        elseif ($img && $act === 'photocover') { q('UPDATE events SET image=? WHERE id=?', [$img['file'], $id]); flash('Foto de portada cambiada.'); }
+        elseif ($img && $act === 'photomove') event_image_move($img, ($_GET['d'] ?? '') === 'up' ? -1 : 1);
+        elseif ($img && $act === 'photocap') { update('event_images', ['caption' => (string)($_POST['caption'] ?? '')], $img['id']); flash('Pie de foto guardado.'); }
+        redirect($self(['tab' => 'fotos']));
+    }
     if ($act === 'status' && isset(EVENT_STATUS[$_POST['status'] ?? ''])) {
         $err = event_set_status($ev, $_POST['status']);
         if ($err) { flash($err, 'err'); redirect($self(['tab' => 'entradas'])); }
@@ -167,6 +194,53 @@ case 'personal':
             'notes' => ['label' => 'Notas', 'type' => 'textarea', 'rows' => 3],
         ],
     ]);
+    break;
+
+case 'fotos':
+    $imgs = event_images($id);
+    $h .= '<form method="post" enctype="multipart/form-data" class="card panel" action="' . e($self(['act' => 'photos'])) . '">' . csrf_field() . '<h2>Añadir fotos</h2><p class="mute">Se muestran en la página del evento, debajo de la descripción. Puedes elegir varias a la vez. JPG, PNG o WebP; las fotos grandes se reducen solas antes de subir.</p>'
+        . '<div class="upl"><input type="file" name="fotos[]" accept="image/jpeg,image/png,image/webp" multiple required data-resize="2000"><button class="btn primary">Subir fotos</button></div></form>';
+    if (!$imgs) { $h .= '<div class="empty"><b>Este evento todavía no tiene galería.</b><br>Las fotos del local, la mesa o ediciones anteriores ayudan mucho a decidirse.' . ($ev['image'] ? '<br><span class="mute">La foto de portada actual se mantiene.</span>' : '') . '</div>'; break; }
+    $h .= '<div class="photos">';
+    foreach ($imgs as $n => $im) {
+        $cover = $ev['image'] === $im['file'];
+        $h .= '<div class="photo card"><div class="ph" style="background-image:url(\'' . e(base_path() . '/uploads/' . $im['file']) . '\')">' . ($cover ? badge('Portada', 'green') : '') . '</div>'
+            . '<form method="post" class="tline" action="' . e($self(['act' => 'photocap', 'p' => $im['id']])) . '">' . csrf_field() . '<input name="caption" value="' . e($im['caption']) . '" maxlength="200" placeholder="Pie de foto (opcional)" aria-label="Pie de foto"><button class="btn sm">Guardar</button></form><div class="btnrow">'
+            . ($cover ? '' : post_btn('Usar de portada', $self(['act' => 'photocover', 'p' => $im['id']]), 'sm'))
+            . ($n > 0 ? post_btn('←', $self(['act' => 'photomove', 'p' => $im['id'], 'd' => 'up']), 'sm') : '') . ($n < count($imgs) - 1 ? post_btn('→', $self(['act' => 'photomove', 'p' => $im['id'], 'd' => 'down']), 'sm') : '')
+            . post_btn('Eliminar', $self(['act' => 'photodel', 'p' => $im['id']]), 'sm danger', '¿Eliminar esta foto?') . '</div></div>';
+    }
+    $h .= '</div>';
+    break;
+
+case 'emitir':
+    $old = $_SESSION['old_issue'] ?? []; unset($_SESSION['old_issue']);
+    $types = rows('SELECT * FROM ticket_types WHERE event_id=? ORDER BY sort, id', [$id]); $left = event_left($ev);
+    if (in_array($ev['status'], ['done', 'cancelled'], true)) { $h .= '<div class="empty"><b>Este evento está ' . ($ev['status'] === 'done' ? 'finalizado' : 'cancelado') . '.</b><br>Ya no se pueden emitir entradas.</div>'; }
+    else {
+        $ttOpts = []; foreach ($types as $tt) { $l = tt_left($tt, $ev); $ttOpts[$tt['id']] = $tt['name'] . ' · ' . ((float)$tt['price'] > 0 ? money($tt['price']) : 'gratuita') . ($l === null ? '' : ' · quedan ' . $l); }
+        $h .= '<form method="post" class="card form" action="' . e($self(['act' => 'issue'])) . '">' . csrf_field() . '<h2>Emitir entradas ahora</h2><p class="intro">Crea de una vez las entradas que necesites, cada una con su código QR, sin pasar por la web. Sirve para invitaciones, ventas en persona o eventos privados.'
+            . ($left !== null ? ' Quedan <b>' . $left . '</b> plazas libres de ' . (int)$ev['capacity'] . '.' : '') . '</p><div class="grid">'
+            . render_field('tt', ['label' => 'Tipo de entrada', 'type' => 'select', 'options' => $ttOpts, 'empty' => 'Crear un tipo nuevo (rellena abajo)'], $old['tt'] ?? ($types ? $types[0]['id'] : ''))
+            . render_field('qty', ['label' => 'Cuántas entradas', 'type' => 'number', 'req' => 1, 'help' => 'Entre 1 y 200 de una vez.'], $old['qty'] ?? 10)
+            . render_field('type_name', ['label' => 'Nombre del tipo nuevo', 'ph' => 'Invitación, Entrada en puerta…', 'help' => 'Solo si no eliges uno de la lista. No se pone a la venta en la web.'], $old['type_name'] ?? ($types ? '' : 'Invitación'))
+            . render_field('type_price', ['label' => 'Precio del tipo nuevo (IVA incluido)', 'type' => 'money'], $old['type_price'] ?? 0)
+            . render_field('method', ['label' => 'Cómo se cobran', 'type' => 'select', 'req' => 1, 'options' => ISSUE_METHODS, 'help' => 'Con invitación salen sin coste. En los demás casos se anotan como cobradas al precio de la entrada.'], $old['method'] ?? 'invite')
+            . render_field('name', ['label' => 'A nombre de (opcional)', 'ph' => 'Empresa, anfitriona, grupo…'], $old['name'] ?? '')
+            . render_field('names', ['label' => 'Nombre de cada asistente (opcional, uno por línea)', 'type' => 'textarea', 'rows' => 4, 'ph' => "Marta Salinas\nPaula Reina", 'help' => 'Si lo dejas vacío podrás ponerlos después, entrada por entrada.'], $old['names'] ?? '')
+            . '<h3 class="full">Enviar todas a una sola persona (opcional)</h3>'
+            . render_field('email', ['label' => 'Correo', 'type' => 'email', 'help' => 'Requiere rellenar "A nombre de". La reserva queda en su ficha de clienta.'], $old['email'] ?? '')
+            . render_field('notify', ['label' => 'Enviarle ahora el correo con todas las entradas', 'type' => 'check'], !empty($old['notify']))
+            . render_field('notes', ['label' => 'Notas internas', 'type' => 'textarea', 'rows' => 2], $old['notes'] ?? '')
+            . '</div><div class="form-foot"><button class="btn primary">Emitir entradas</button></div></form>';
+    }
+    $bs = rows("SELECT o.*, c.name AS cname, c.email AS cemail, (SELECT COUNT(*) FROM tickets t WHERE t.order_id=o.id AND t.status<>'void') AS n, (SELECT COUNT(*) FROM tickets t WHERE t.order_id=o.id AND t.status<>'void' AND t.sent_at IS NOT NULL) AS sent
+                FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.event_id=? AND o.pay_ref='Emisión manual' AND o.status='paid' ORDER BY o.id DESC", [$id]);
+    if ($bs) {
+        $t = '<table class="plain"><thead><tr><th>Lote</th><th>Fecha</th><th>A nombre de</th><th class="r">Entradas</th><th class="r">Entregadas</th><th></th></tr></thead><tbody>';
+        foreach ($bs as $b) $t .= '<tr><td><a href="' . e(url('admin/orders', ['id' => $b['id']])) . '">' . e($b['num']) . '</a></td><td>' . fdt($b['created_at']) . '</td><td>' . e($b['cemail'] === HOUSE_EMAIL ? ($b['invoice_name'] ?: 'Sin nombre') : $b['cname']) . '</td><td class="r">' . (int)$b['n'] . '</td><td class="r">' . (int)$b['sent'] . '</td><td class="r">' . btn('Repartir', url('admin/orders', ['id' => $b['id'], 'do' => 'tickets']), 'sm') . '</td></tr>';
+        $h .= panel('Lotes emitidos', $t . '</tbody></table>');
+    }
     break;
 
 case 'asistentes':

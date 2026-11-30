@@ -27,6 +27,9 @@ if ($route === 'ping-rewrite') { exit('pong'); }
 if ($route === 'stripe/webhook') { stripe_webhook(); }
 migrate();
 if ($seg[0] === 'mcp') { require ROOT . '/app/mcp.php'; mcp_serve(); }
+// El lector de entradas y la tarea programada se identifican con su propia clave en la direccion, sin sesion ni panel
+if ($seg[0] === 'lector') { require ROOT . '/app/site/door.php'; exit; }
+if ($seg[0] === 'cron') { require ROOT . '/app/site/cron.php'; exit; }
 
 start_session();
 if (is_post()) check_csrf();
@@ -44,7 +47,12 @@ switch ($seg[0]) {
     case 'pedido': require ROOT . '/app/site/order.php'; break;
     case 'opinion': require ROOT . '/app/site/feedback.php'; break;
     case 'suscribir': case 'baja': case 'legal': require ROOT . '/app/site/misc.php'; break;
-    case 'c': redirect(url('admin/checkin', ['code' => $seg[1] ?? ''])); break;
+    case 'entrada': require ROOT . '/app/site/ticket.php'; break;
+    case 'c': // direccion que lleva el QR de cada entrada: al lector si este movil lo tiene abierto, al panel si es del equipo, y si no a la entrada
+        $code = preg_replace('/[^A-Za-z0-9]/', '', (string)($seg[1] ?? '')); $door = (string)($_COOKIE['velada_door'] ?? '');
+        if ($door !== '' && door_event($door)) redirect(url('lector/' . $door, ['code' => $code]));
+        redirect(user() && can('checkin') ? url('admin/checkin', ['code' => $code]) : url('entrada/' . $code));
+        break;
     case 'acceso': case 'salir': require ROOT . '/app/admin/login.php'; break;
     case 'admin':
         if (!user()) redirect(url('acceso'));

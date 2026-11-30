@@ -35,7 +35,7 @@ function mcp_resources() {
     $k = fn($a) => array_keys($a);
     $R = [
         'eventos' => ['table' => 'events', 'perm' => 'events', 'label' => 'Eventos', 'write' => true, 'scope' => 'events', 'required' => ['title', 'starts_at'], 'search' => ['title', 'subtitle'],
-            'readonly' => ['slug', 'image', 'created_at'], 'enums' => ['status' => $k(EVENT_STATUS), 'category' => EVENT_CATS],
+            'readonly' => ['slug', 'image', 'created_at'], 'enums' => ['status' => $k(EVENT_STATUS), 'category' => EVENT_CATS, 'visibility' => $k(EVENT_VISIBILITY)],
             'prepare' => function (array &$d, $rec) {
                 $start = $d['starts_at'] ?? ($rec['starts_at'] ?? ''); $end = $d['ends_at'] ?? ($rec['ends_at'] ?? '');
                 if (!strtotime((string)$start)) return 'La fecha de inicio (starts_at) no es válida. Usa el formato AAAA-MM-DD HH:MM.';
@@ -45,10 +45,11 @@ function mcp_resources() {
                     while (val('SELECT COUNT(*) FROM events WHERE slug=? AND id<>?', [$slug, $rec['id'] ?? 0])) $slug = $base . '-' . $i++;
                     $d['slug'] = $slug;
                 }
-                if (!$rec) $d += ['status' => 'draft', 'tax_pct' => setting('tax_pct', '21')];
-                if (($d['status'] ?? '') === 'published' && (!$rec || !val('SELECT COUNT(*) FROM ticket_types WHERE event_id=? AND active=1', [$rec['id']]))) return 'Antes de publicar, el evento necesita al menos un tipo de entrada.';
+                if (!$rec) $d += ['status' => 'draft', 'visibility' => 'public', 'tax_pct' => setting('tax_pct', '21')];
+                if (($d['status'] ?? '') === 'published' && ($d['visibility'] ?? ($rec['visibility'] ?? '')) !== 'private' && (!$rec || !val('SELECT COUNT(*) FROM ticket_types WHERE event_id=? AND active=1', [$rec['id']]))) return 'Antes de publicar, el evento necesita al menos un tipo de entrada a la venta, o ser privado.';
                 return null;
             }],
+        'fotos_evento' => ['table' => 'event_images', 'perm' => 'events', 'label' => 'Fotos de la galería de cada evento (se suben y ordenan desde el panel)', 'write' => false, 'scope' => 'event', 'search' => ['caption']],
         'tipos_entrada' => ['table' => 'ticket_types', 'perm' => 'events', 'label' => 'Tipos de entrada de un evento', 'write' => true, 'scope' => 'event', 'required' => ['event_id', 'name', 'price'], 'search' => ['name'], 'fixed' => ['event_id'],
             'prepare' => function (array &$d, $rec) { if (!$rec) $d += ['active' => 1, 'max_per_order' => 6, 'seats' => 1]; if (isset($d['seats'])) $d['seats'] = max(1, (int)$d['seats']); return null; }],
         'montaje' => ['table' => 'setup_items', 'perm' => 'events', 'label' => 'Montaje, mobiliario y decoración de un evento', 'write' => true, 'scope' => 'event', 'required' => ['event_id', 'name'], 'search' => ['name', 'category'], 'fixed' => ['event_id'],
@@ -65,7 +66,7 @@ function mcp_resources() {
             'prepare' => function (array &$d, $rec) { if (isset($d['email'])) { $d['email'] = strtolower(trim((string)$d['email'])); if (!filter_var($d['email'], FILTER_VALIDATE_EMAIL)) return 'El correo no parece correcto.'; } if (!$rec) $d['source'] = 'ia'; return null; }],
         'reservas' => ['table' => 'orders', 'perm' => 'orders', 'label' => 'Reservas (se crean y cambian con las acciones crear_reserva, confirmar_pago, cancelar_reserva y devolver_reserva)', 'write' => false, 'search' => ['num', 'discount_code', 'utm_source']],
         'lineas_reserva' => ['table' => 'order_items', 'perm' => 'orders', 'label' => 'Líneas de cada reserva', 'write' => false, 'search' => ['name']],
-        'entradas' => ['table' => 'tickets', 'perm' => 'orders', 'label' => 'Entradas emitidas con su código', 'write' => false, 'search' => ['code', 'holder_name', 'type_name']],
+        'entradas' => ['table' => 'tickets', 'perm' => 'orders', 'label' => 'Entradas emitidas con su código (se emiten a mano con emitir_entradas y se envían con enviar_entrada)', 'write' => false, 'search' => ['code', 'holder_name', 'type_name']],
         'facturas_emitidas' => ['table' => 'invoices_out', 'perm' => 'finance', 'label' => 'Facturas emitidas a clientas', 'write' => false, 'search' => ['num', 'customer_name', 'concept']],
         'facturas_proveedor' => ['table' => 'supplier_invoices', 'perm' => 'finance', 'label' => 'Facturas recibidas de proveedores (los pagos se registran con registrar_pago_factura)', 'write' => true, 'required' => ['supplier_id', 'num', 'base'], 'search' => ['num', 'concept'],
             'readonly' => ['total', 'paid', 'status', 'file', 'created_at'],
@@ -79,8 +80,8 @@ function mcp_resources() {
             }],
         'pagos' => ['table' => 'payments', 'perm' => 'finance', 'label' => 'Pagos realizados a proveedores y partners', 'write' => false, 'search' => ['reference']],
         'liquidaciones' => ['table' => 'settlements', 'perm' => 'finance', 'label' => 'Liquidaciones a partners (se generan con generar_liquidacion)', 'write' => false],
-        'cuentas_redes' => ['table' => 'social_accounts', 'perm' => 'marketing', 'label' => 'Cuentas de redes sociales', 'write' => true, 'required' => ['platform'], 'search' => ['handle'], 'enums' => ['platform' => $k(PLATFORMS)], 'prepare' => function (array &$d, $rec) { if (!$rec) $d += ['active' => 1]; return null; }],
-        'publicaciones' => ['table' => 'social_posts', 'perm' => 'marketing', 'label' => 'Publicaciones planificadas y sus resultados', 'write' => true, 'required' => ['title', 'account_id'], 'search' => ['title', 'body'],
+        'cuentas_redes' => ['table' => 'social_accounts', 'perm' => 'marketing', 'label' => 'Cuentas de redes sociales', 'write' => true, 'required' => ['platform'], 'search' => ['handle'], 'readonly' => ['synced_at'], 'enums' => ['platform' => $k(PLATFORMS)], 'prepare' => function (array &$d, $rec) { if (!$rec) $d += ['active' => 1]; return null; }],
+        'publicaciones' => ['table' => 'social_posts', 'perm' => 'marketing', 'label' => 'Publicaciones planificadas y sus resultados (la imagen se prepara en el editor del panel; se publican con publicar_en_red)', 'write' => true, 'required' => ['title', 'account_id'], 'search' => ['title', 'body'], 'readonly' => ['image', 'published_at', 'publish_error', 'auto_publish'],
             'enums' => ['status' => $k(POST_STATUS), 'format' => POST_FORMATS], 'prepare' => function (array &$d, $rec) { if (!$rec) $d += ['status' => 'idea', 'format' => 'Publicación']; return null; }],
         'metricas_redes' => ['table' => 'social_metrics', 'perm' => 'marketing', 'label' => 'Seguidores y alcance de cada cuenta por fecha', 'write' => true, 'required' => ['account_id', 'day', 'followers']],
         'codigos_descuento' => ['table' => 'discount_codes', 'perm' => 'marketing', 'label' => 'Códigos promocionales', 'write' => true, 'required' => ['code', 'kind', 'amount'], 'search' => ['code'], 'readonly' => ['used'], 'enums' => ['kind' => ['pct', 'fixed']],
@@ -203,6 +204,7 @@ function mcp_delete(array $ctx, array $a) {
     $name = $a['recurso'] ?? ''; $res = mcp_res($ctx, $name, true); $t = $res['table']; $rec = mcp_get_row($res, $a['id'] ?? 0); $id = (int)$rec['id'];
     if ($t === 'events') {
         if (val('SELECT COUNT(*) FROM orders WHERE event_id=?', [$id])) throw new McpError('Este evento ya tiene reservas y no se puede eliminar. Puedes cancelarlo con cambiar_estado_evento.');
+        foreach (event_images($id) as $im) event_image_delete($im);
         foreach (['ticket_types', 'setup_items', 'tasks', 'staff_assignments'] as $child) q("DELETE FROM $child WHERE event_id=?", [$id]);
     }
     // Nada que este en uso se elimina: se busca en todas las tablas que apuntan a este registro
@@ -308,6 +310,30 @@ function mcp_tools(array $ctx) {
             $o['status'] === 'paid' ? mail_order_paid($o['id']) : mail_order_pending($o['id']); return ['ok' => true, 'numero' => $o['num']];
         });
     }
+    if ($w('orders')) {
+        $add('emitir_entradas', 'Emitir entradas a mano', 'Crea de una vez un lote de entradas con su código QR para un evento, sin pasar por la web: invitaciones, ventas en persona o eventos privados. Comprueba el aforo igual que la web. Devuelve cada entrada con su código y el enlace que se puede enviar a la asistente.', $obj([
+            'evento_id' => $int, 'cantidad' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200], 'tipo_entrada_id' => ['type' => 'integer', 'description' => 'Tipo de entrada existente. Si se omite hay que indicar tipo_nuevo.'], 'tipo_nuevo' => ['type' => 'string', 'description' => 'Nombre de un tipo de entrada nuevo, que no se pone a la venta en la web'], 'precio_tipo_nuevo' => $num,
+            'forma_pago' => ['type' => 'string', 'enum' => array_keys(ISSUE_METHODS), 'description' => 'invite invitación sin coste (por defecto), cash efectivo, tpv datáfono, transfer transferencia, bizum'], 'a_nombre_de' => $str, 'email' => ['type' => 'string', 'description' => 'Opcional. Si se indica, la reserva queda a nombre de esa clienta'],
+            'enviar_correo' => ['type' => 'boolean', 'description' => 'Enviar a ese email el correo con todas las entradas. Es un correo real: pide confirmación antes.'], 'nombres' => ['type' => 'array', 'items' => $str, 'description' => 'Nombre de cada asistente, en orden'], 'notas' => $str], ['evento_id', 'cantidad']), $wr, function ($a) use ($ctx) {
+            $ev = row('SELECT * FROM events WHERE id=?', [(int)($a['evento_id'] ?? 0)]); if (!$ev) throw new McpError('Ese evento no existe.');
+            $o = issue_tickets($ev, (int)($a['tipo_entrada_id'] ?? 0), (int)($a['cantidad'] ?? 0), ['method' => (string)($a['forma_pago'] ?? 'invite'), 'name' => $a['a_nombre_de'] ?? '', 'email' => $a['email'] ?? '', 'notify' => !empty($a['enviar_correo']),
+                'names' => array_filter((array)($a['nombres'] ?? []), 'is_string'), 'notes' => (string)($a['notas'] ?? ''), 'type_name' => $a['tipo_nuevo'] ?? '', 'type_price' => $a['precio_tipo_nuevo'] ?? 0]);
+            return ['ok' => true, 'reserva_id' => (int)$o['id'], 'numero' => $o['num'], 'total' => (float)$o['total'], 'pagina_con_todas' => abs_url('pedido/' . $o['token']),
+                'entradas' => array_map(fn($t) => ['codigo' => $t['code'], 'asistente' => $t['holder_name'], 'tipo' => $t['type_name'], 'enlace' => abs_url('entrada/' . $t['code'])], rows('SELECT * FROM tickets WHERE order_id=? ORDER BY id', [$o['id']]))];
+        });
+        $add('enviar_entrada', 'Enviar una entrada por correo', 'Envía por correo una entrada suelta, con el enlace a su código QR. Opcionalmente cambia antes el nombre de la asistente. Es un correo real: pide confirmación antes.', $obj(['codigo' => $str, 'email' => $str, 'nombre' => ['type' => 'string', 'description' => 'Nombre de la asistente, si se quiere cambiar']], ['codigo', 'email']), $ds, function ($a) {
+            $t = ticket_ctx($a['codigo'] ?? ''); if (!$t) throw new McpError('No existe ninguna entrada con ese código.');
+            if (trim((string)($a['nombre'] ?? '')) !== '') { ticket_set_holder($t, $a['nombre']); $t = ticket_ctx($t['code']); }
+            $err = mail_ticket($t, $a['email'] ?? ''); if ($err) throw new McpError($err);
+            log_activity('Entrada enviada por correo', $t['code']);
+            return ['ok' => true, 'enviada_a' => strtolower(trim((string)$a['email'])), 'enlace' => ticket_url($t)];
+        });
+    }
+    if ($w('marketing')) $add('publicar_en_red', 'Publicar en una red social', 'Publica ahora en Instagram o Facebook una publicación ya preparada (texto y, si la lleva, imagen del editor del panel). Solo funciona con cuentas conectadas por API. Es una publicación real y pública: pide confirmación antes.', $obj(['publicacion_id' => $int], ['publicacion_id']), $ds, function ($a) {
+        $p = row('SELECT * FROM social_posts WHERE id=?', [(int)($a['publicacion_id'] ?? 0)]); if (!$p) throw new McpError('Esa publicación no existe.');
+        [$ok, $msg] = social_publish($p); if (!$ok) throw new McpError($msg);
+        return ['ok' => true, 'mensaje' => $msg, 'enlace' => (string)val('SELECT url FROM social_posts WHERE id=?', [$p['id']])];
+    });
     if ($w('checkin')) $add('validar_entrada', 'Validar una entrada', 'Da entrada a una asistente a partir del código de su entrada o de la dirección de su QR. Con "deshacer" verdadero se anula una validación hecha por error.', $obj(['codigo' => $str, 'evento_id' => ['type' => 'integer', 'description' => 'Opcional. Si se indica, se rechazan entradas de otros eventos'], 'deshacer' => ['type' => 'boolean']], ['codigo']), $wr, function ($a) {
         $r = checkin_scan((string)($a['codigo'] ?? ''), (int)($a['evento_id'] ?? 0), !empty($a['deshacer']));
         return ['valida' => $r['ok'], 'resultado' => $r['title'], 'detalle' => $r['text'], 'han_entrado' => $r['counts']['in'] ?? null, 'total_entradas' => $r['counts']['all'] ?? null];

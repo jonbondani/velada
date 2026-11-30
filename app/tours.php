@@ -48,6 +48,7 @@ function tours() {
                 $e('.tabs a[href*="tab=montaje"]', 'Montaje', 'Mobiliario, mesas, mantelería, decoración y sonido, con su proveedor, coste y estado.'),
                 $e('.tabs a[href*="tab=tareas"]', 'Tareas', 'Con un botón cargas la lista habitual de 20 tareas, repartidas por fases y con fechas ya calculadas.'),
                 $e('.tabs a[href*="tab=personal"]', 'Personal', 'Camareros, fotografía, montadores. Quién viene, a qué hora y cuánto cuesta.'),
+                $e('.tabs a[href*="tab=fotos"]', 'Fotos', 'Sube varias fotos del local, la mesa o ediciones anteriores. Se muestran como galería en la página del evento y puedes elegir cuál es la portada.'),
                 $e('.panel .btnrow', 'Publicar', 'Cuando todo esté listo, pulsa "Publicar en la web". Desde aquí también cierras ventas, duplicas el evento o lo cancelas.'),
                 $e('.dl dd:last-child', 'Enlace para compartir', 'Esta es la página pública del evento. Cópiala para Instagram, o usa los enlaces con seguimiento de la pestaña Promoción para saber de dónde llega cada venta.'));
         }
@@ -64,7 +65,15 @@ function tours() {
             if (can('orders', 'w')) $st[] = $s('admin/orders', ['id' => $oid], '.cols .panel .btnrow', 'Confirmar, reenviar o devolver', 'Cuando recibas un Bizum o una transferencia, pulsa "Confirmar pago recibido": se emiten las entradas con QR y se envían por correo. Si hay que devolver, se anulan las entradas y se genera la factura rectificativa.');
             $st[] = $s('admin/orders', ['id' => $oid], '.cols > div:last-child', 'Importe, entradas y facturas', 'El detalle de lo comprado, los códigos de cada entrada y sus facturas.');
         }
-        if (can('orders', 'w')) $st[] = $s('admin/orders', [], '.actions .btn.primary', 'Venta manual e invitaciones', 'Para vender por teléfono, en persona o regalar una invitación, usa "Nueva venta".');
+        if (can('orders', 'w')) {
+            $st[] = $s('admin/orders', [], '.actions .btn.primary', 'Venta manual e invitaciones', 'Para vender por teléfono, en persona o regalar una invitación, usa "Nueva venta".');
+            $st[] = $s('admin/orders', [], '.actions a[href*="issue"]', 'Emitir entradas de golpe', 'Si necesitas muchas entradas a la vez, por ejemplo para un evento privado, usa "Emitir entradas": eliges el evento y cuántas quieres.');
+            $ie = (int)val("SELECT id FROM events WHERE status IN ('draft','published','closed') ORDER BY starts_at");
+            if ($ie && can('events')) {
+                $st[] = $s('admin/event', ['id' => $ie, 'tab' => 'emitir'], '.form', 'El lote de entradas', 'Elige el tipo de entrada o crea uno nuevo, indica cuántas y cómo se cobran. Los nombres de las asistentes son opcionales: puedes ponerlos después.');
+                $st[] = $s('admin/event', ['id' => $ie, 'tab' => 'emitir'], '.form-foot', 'Emitir y repartir', 'Al emitirlas pasas a la pantalla de reparto: cada entrada con su QR y botones para enviarla por WhatsApp, correo, compartirla desde el móvil, copiar su enlace, descargarla como imagen o imprimirlas todas.');
+            }
+        }
         $T['ventas'] = ['title' => 'Cobrar y gestionar reservas', 'desc' => 'Confirmar pagos, devolver y vender a mano.', 'steps' => $st];
     }
 
@@ -76,7 +85,8 @@ function tours() {
             $c('.counter', 'Cuántas han entrado', 'El contador se actualiza con cada entrada validada.'),
             $c('#startcam', 'Leer con la cámara', 'Pulsa "Activar cámara" y apunta al QR de la entrada. Verde es adelante; naranja, que ya se había usado; rojo, que no es válida.'),
             $c('#manual', 'Sin cámara', 'Si el QR no se lee, escribe el código que aparece bajo él.'),
-            $c('#att', 'Lista de asistentes', 'También puedes buscar por nombre y dar entrada a mano, o deshacer una entrada marcada por error.')]];
+            $c('#att', 'Lista de asistentes', 'También puedes buscar por nombre y dar entrada a mano, o deshacer una entrada marcada por error.'),
+            $c('.doorpanel', 'Lector para la puerta', 'Para no tener que entrar en el panel el día del evento: abre este lector en el móvil de la puerta o pasa su enlace a quien reciba. Solo sirve para validar las entradas de este evento y se puede añadir a la pantalla de inicio como una aplicación.')]];
     }
 
     /* Finanzas */
@@ -95,6 +105,12 @@ function tours() {
         $m = fn($p, $sel, $title, $text) => $s('admin/marketing', $p, $sel, $title, $text);
         $st = [$m([], '.tabs a[href*="tab=cuentas"]', 'Primero, tus cuentas', 'Da de alta Instagram y las demás redes o canales que uses.'),
             $m([], '.tabs a[href*="tab=calendario"]', 'Publicaciones', 'Planifica qué vas a publicar, en qué red, para qué evento y cuándo. Después anota el alcance y las interacciones.'),
+            ...(can('marketing', 'w') && val('SELECT COUNT(*) FROM social_accounts WHERE active=1') ? [
+                $m(['tab' => 'calendario'], '.actions .btn.primary', 'Crear una publicación', 'El editor te deja preparar la imagen y el texto y publicarlos sin salir de aquí.'),
+                $m(['tab' => 'calendario', 'do' => 'compose'], '#c_account_id', 'Cuenta y evento', 'Elige en qué red va y qué evento promociona. Las cuentas de Instagram y Facebook conectadas por API publican directamente; en las demás se publica a mano con todo ya preparado.'),
+                $m(['tab' => 'calendario', 'do' => 'compose'], '#c_preset', 'La imagen', 'Sube una foto, elige el formato, encuádrala arrastrando en la vista previa y dale un filtro. También puedes escribir un texto encima con distintos estilos.'),
+                $m(['tab' => 'calendario', 'do' => 'compose'], '#c_body', 'El texto', 'Escribe el texto con emojis, inserta el enlace del evento con seguimiento y tus hashtags habituales. El contador avisa si te pasas del límite de la red.'),
+                $m(['tab' => 'calendario', 'do' => 'compose'], '.cmp-side', 'Vista previa y publicar', 'A la derecha ves cómo queda. Desde aquí publicas ahora, la programas o la guardas como borrador.')] : []),
             $m([], '.tabs a[href*="tab=metricas"]', 'Seguidores y alcance', 'Anota cada semana los seguidores de cada cuenta para ver su evolución.'),
             $m([], '.tabs a[href*="tab=codigos"]', 'Códigos promocionales', 'Crea descuentos para campañas o colaboraciones. Cada reserva guarda el código usado.')];
         if (can('stats')) { $st[] = $s('admin/stats', ['tab' => 'redes'], '.kpis', 'Qué funciona', 'En Estadísticas ves el alcance, las interacciones y las ventas que llegaron desde cada red.'); $st[] = $s('admin/stats', ['tab' => 'redes'], '.seg', 'Elige el periodo', 'Cambia entre 30 días, 3 meses o 12 meses en cualquier pestaña de estadísticas.'); }

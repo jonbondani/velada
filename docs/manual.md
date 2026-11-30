@@ -199,6 +199,10 @@ Pulsa **Nuevo evento**.
 
 Al guardar se abre la ficha del evento.
 
+### Eventos privados
+
+En el formulario, **Quién puede verlo** permite marcar el evento como privado. Un evento privado no sale en la portada ni en buscadores: solo se entra con su enlace. Sus entradas se pueden emitir a mano aunque el evento siga en borrador, y se puede publicar sin tener entradas a la venta en la web.
+
 ### La ficha del evento
 
 ![Resumen del evento](img/09-evento-resumen.png)
@@ -235,6 +239,14 @@ En un evento nuevo, el botón **Cargar lista de tareas habitual** crea 20 tareas
 ![Personal](img/13-evento-personal.png)
 
 Personas y servicios contratados para ese evento, con horario, coste y estado.
+
+### Fotos
+
+![Fotos del evento](img/52-fotos-evento.png)
+
+Sube varias fotos a la vez desde el ordenador o el móvil. Las fotos grandes se reducen solas antes de subir. Cada una admite un pie de foto, se puede reordenar con las flechas y marcar como portada. En la web aparecen como galería debajo de la descripción, y al tocarlas se abren a pantalla completa.
+
+![Galería en la web](img/53-galeria-web.png)
 
 ### Asistentes
 
@@ -319,6 +331,39 @@ Con **Nueva venta** se registra una venta hecha por teléfono o en persona, o un
 
 ![Venta manual](img/27-venta-manual.png)
 
+### Emitir entradas a mano
+
+Para crear de golpe las entradas que hagan falta sin pasar por la web: invitaciones, ventas en persona o un evento privado. Se abre desde **Ventas > Emitir entradas** o desde la pestaña **Emitir entradas** de la ficha del evento.
+
+![Emitir entradas](img/50-emitir-entradas.png)
+
+1. Elige el tipo de entrada, o escribe el nombre y el precio de uno nuevo (no se pone a la venta en la web).
+2. Indica cuántas quieres, hasta 200 de una vez. Se respeta el aforo del evento.
+3. Elige cómo se cobran. Con **Invitación** salen sin coste; con efectivo, datáfono, transferencia o Bizum se anotan como cobradas al precio de la entrada y se emite su factura.
+4. Opcionalmente, escribe el nombre de cada asistente (uno por línea) o a nombre de quién va el lote.
+
+Al pulsar **Emitir entradas** se crean al momento, cada una con su código QR, y se abre la pantalla de reparto.
+
+![Repartir entradas](img/51-repartir-entradas.png)
+
+Cada entrada se puede entregar por el canal que convenga:
+
+| Botón | Qué hace |
+| --- | --- |
+| WhatsApp | Abre WhatsApp con el texto y el enlace de la entrada para elegir a quién enviarla |
+| Compartir | Abre la hoja de compartir del móvil (Instagram, Telegram, AirDrop, SMS…) con la entrada como imagen |
+| Copiar enlace | Copia la dirección de la entrada para pegarla donde quieras |
+| Descargar imagen | Guarda la entrada como imagen, con el evento, la fecha, el QR y el nombre |
+| Enviar por correo | Envía la entrada al correo que escribas |
+
+Arriba, **Imprimir todas** saca las entradas en papel y **Descargar lista** un fichero con el nombre, el código y el enlace de cada una. La pantalla anota por qué canal se ha entregado cada entrada.
+
+Quien recibe el enlace ve su entrada en una página propia y solo tiene que enseñar el QR al llegar.
+
+<img src="img/57-entrada-movil.png" width="320" alt="Página de una entrada">
+
+La misma pantalla de reparto está disponible en cualquier reserva pagada, con el botón **Repartir entradas**.
+
 ## 10. El día del evento: accesos con QR
 
 Abre **Accesos QR** en el móvil con el que se vaya a recibir a las asistentes, elige el evento y pulsa **Activar cámara**. El navegador pedirá permiso para usarla (hace falta que la web esté en https).
@@ -336,6 +381,24 @@ Abre **Accesos QR** en el móvil con el que se vaya a recibir a las asistentes, 
 Si un QR no se lee, se puede escribir el código que aparece debajo, o buscar a la persona por nombre en la lista y pulsar **Dar entrada**. Una entrada marcada por error se corrige con **Deshacer**.
 
 Varias personas pueden validar a la vez desde móviles distintos, cada una con su usuario de perfil Taquilla.
+
+### El lector para la puerta, sin entrar en el panel
+
+Debajo de la lista, el recuadro **Lector para la puerta** da un enlace propio de cada evento.
+
+![Enlace del lector](img/55-lector-enlace.png)
+
+- **Abrir lector** abre un lector a pantalla completa. No pide usuario ni contraseña: el enlace es la llave.
+- **Copiar enlace** sirve para pasarlo a quien vaya a recibir a las asistentes, aunque no tenga usuario en la plataforma. El código QR del recuadro hace lo mismo: se lee con la cámara de otro móvil y abre el lector.
+- En el móvil, la opción **Añadir a pantalla de inicio** del navegador lo deja como una aplicación más, con su icono.
+- El enlace solo permite validar entradas de ese evento. No da acceso a ventas, clientas ni a nada más.
+- Caduca dos días después del evento. Con **Renovar enlace** se anula al momento el enlace anterior, por si se ha compartido de más.
+
+<img src="img/56-lector-movil.png" width="320" alt="Lector independiente en el móvil">
+
+El lector arranca la cámara solo si ya tiene permiso, mantiene la pantalla encendida, avisa con sonido y color, y pone al día la lista cada pocos segundos cuando hay varios móviles validando. Si en ese móvil se lee un QR con la cámara normal, la entrada se abre directamente en el lector.
+
+> El lector necesita conexión a internet: cada lectura se comprueba en el servidor para que una entrada no pueda usarse dos veces.
 
 ## 11. Después del evento: opiniones
 
@@ -401,21 +464,56 @@ Así ve la clienta su factura:
 
 Da de alta Instagram y cualquier otra red o canal: Facebook, TikTok, WhatsApp, newsletter.
 
+**Conexión por API (opcional).** En las cuentas de Instagram y Facebook se puede indicar el identificador de la cuenta y un token de acceso de la API de Meta. Con eso la plataforma publica directamente en esa cuenta y trae sus seguidores y resultados. Lo que hace falta:
+
+1. Una cuenta de Instagram profesional (empresa o creador) enlazada a una página de Facebook.
+2. Una aplicación en [developers.facebook.com](https://developers.facebook.com) con permiso de publicación de contenido en Instagram y en la página.
+3. El identificador de la cuenta (en Instagram, el ID de la cuenta profesional; en Facebook, el ID de la página) y un token de larga duración. Estos tokens caducan a los 60 días y hay que renovarlos.
+
+El resto de redes (TikTok, LinkedIn, X, WhatsApp…) no se conectan: en ellas la publicación se prepara aquí y se publica a mano.
+
+**Tarea programada.** Al pie de esta pestaña, administración ve una dirección para el planificador de tareas (cron) del alojamiento. Si se llama cada 15 minutos, las publicaciones programadas salen solas a su hora y los datos de las redes se mantienen al día sin que nadie entre en el panel.
+
 ### Publicaciones
 
 ![Publicaciones](img/41-marketing.png)
 
 Un calendario de lo que se va a publicar: en qué cuenta, para qué evento, con qué formato y cuándo. Cada publicación pasa por idea, en preparación, programado y publicado. Una vez publicada, se anotan el alcance, las interacciones y los clics.
 
-La plataforma planifica y mide, pero **no publica sola en las redes**: la publicación se hace desde cada red.
+### El editor de publicaciones
+
+**Crear publicación** abre el editor.
+
+![Editor de publicaciones](img/54-editor-publicaciones.png)
+
+- **Imagen**: sube una foto, elige el formato (cuadrada, vertical, horizontal o historia), acércala y arrástrala en la vista previa para encuadrarla. Sin foto, queda un fondo con el color de la marca para una imagen solo con texto.
+- **Filtros**: ocho ajustes de un toque (cálido, frío, vivo, suave, blanco y negro, vintage, noche) y controles de brillo, contraste, saturación, calidez y viñeta.
+- **Texto sobre la imagen**: cinco estilos, seis colores, tamaño y altura.
+- **Texto de la publicación**: emojis, el enlace del evento con seguimiento para esa red, la fecha y el lugar, y tus hashtags habituales. El contador avisa si se supera el límite de la red elegida.
+- **Vista previa**: a la derecha, orientativa.
+
+Al guardar, la imagen queda ya recortada, con su filtro y su texto, en JPEG, que es el formato que piden las redes.
+
+Los botones dependen de la cuenta elegida:
+
+| Botón | Cuándo aparece | Qué hace |
+| --- | --- | --- |
+| Publicar ahora | Cuenta de Instagram o Facebook conectada por API | Publica en la red al momento y guarda el enlace de la publicación |
+| Guardar y publicar a mano | Cuenta sin conectar o red sin API | Guarda y muestra los pasos: copiar el texto, descargar la imagen y abrir la red |
+| Programar | Siempre | La deja para una fecha. Con "Publicar sola a esa hora" y la tarea programada activa, sale sola en las cuentas conectadas |
+| Guardar borrador | Siempre | La guarda para seguir más tarde |
+
+Instagram exige una imagen en todas las publicaciones. Las historias se publican sin texto.
+
+> La publicación directa en Instagram y Facebook está comprobada contra un servidor de pruebas que imita la API de Meta, no contra una cuenta real. Antes de darla por buena, haz una publicación de prueba con tu cuenta.
 
 ### Seguidores y alcance
 
 Anota cada semana o cada mes los seguidores de cada cuenta para ver su evolución en Estadísticas.
 
-Opcionalmente, con el identificador de la cuenta profesional de Instagram y un token de la API de Meta, el botón **Actualizar desde Instagram** trae los seguidores y las últimas publicaciones.
+Las cuentas de Instagram y Facebook conectadas por API se rellenan solas: seguidores de cada día y, en Instagram, me gusta, comentarios y, cuando la red los facilita, alcance, guardados y compartidos de las últimas publicaciones. El botón **Actualizar ahora** fuerza la consulta.
 
-> La conexión con Instagram no se ha podido probar con una cuenta real.
+> La lectura de datos está comprobada contra un servidor de pruebas, no contra una cuenta real.
 
 ### Códigos promocionales
 
@@ -440,6 +538,8 @@ Arriba a la derecha se elige el periodo: 30 días, 3 meses o 12 meses.
 ![Web](img/45-estadisticas-web.png)
 
 **Redes sociales**: evolución de seguidores, alcance, interacciones, ventas llegadas desde redes y las publicaciones que mejor han funcionado.
+
+Estos datos no son en directo. Las cuentas conectadas por API se actualizan solas al abrir esta pantalla (como mucho una vez por hora) o cada vez que se ejecuta la tarea programada; la pantalla indica cuándo fue la última actualización. El resto de redes muestra lo que se haya anotado a mano en Marketing. Las ventas llegadas desde cada red sí son siempre reales: salen de los enlaces con seguimiento.
 
 ![Redes](img/46-estadisticas-redes.png)
 

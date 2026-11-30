@@ -6,7 +6,7 @@ if (($_GET['do'] ?? '') === 'csv') {
             rows("SELECT c.id, c.name, c.email, c.phone, c.city, c.instagram, c.marketing_ok, c.created_at, COUNT(o.id) AS n, COALESCE(SUM(o.total),0) AS t FROM customers c LEFT JOIN orders o ON o.customer_id=c.id AND o.status='paid' GROUP BY c.id, c.name, c.email, c.phone, c.city, c.instagram, c.marketing_ok, c.created_at ORDER BY c.name")));
 }
 crud_page('Clientas', [
-    'table' => 'customers', 'route' => 'admin/customers', 'perm' => 'customers', 'singular' => 'clienta', 'new' => 'Añadir clienta', 'order' => 'id DESC', 'search' => ['name', 'email', 'phone', 'city'],
+    'table' => 'customers', 'route' => 'admin/customers', 'perm' => 'customers', 'singular' => 'clienta', 'new' => 'Añadir clienta', 'order' => 'id DESC', 'search' => ['name', 'email', 'phone', 'city'], 'where' => ['email<>?', [HOUSE_EMAIL]],
     'empty' => 'Las clientas se crean solas con cada reserva o suscripción. También puedes añadirlas a mano.',
     'fields' => [
         'name' => ['label' => 'Nombre y apellidos', 'req' => 1, 'list' => 1, 'short' => 'Nombre'],

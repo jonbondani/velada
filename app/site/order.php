@@ -42,7 +42,7 @@ if ($o['status'] === 'paid') {
     $h .= '<h1>' . ($past ? 'Gracias por venir, ' . $first : 'Nos vemos pronto, ' . $first) . '</h1><p class="lead">Tu reserva para <b>' . e($c['title']) . '</b> está confirmada.' . ($past ? '' : ' Enseña estas entradas en el móvil al llegar.') . '</p>' . $where;
     if ($past && !val('SELECT COUNT(*) FROM feedback WHERE order_id=?', [$o['id']])) $h .= '<p><a class="cta" href="' . e(url('opinion/' . $o['token'])) . '">Cuéntanos qué te pareció</a></p>';
     $h .= '<div class="tickets">';
-    foreach ($tix as $n => $t) $h .= '<div class="ticket' . ($t['status'] === 'used' ? ' used' : '') . '"><div class="qr" data-qr="' . e(abs_url('c/' . $t['code'])) . '"></div><div class="tinfo"><span>Entrada ' . ($n + 1) . ' de ' . count($tix) . '</span><b>' . e($t['type_name']) . '</b><em>' . e($t['holder_name']) . '</em><code>' . e($t['code']) . '</code>' . ($t['status'] === 'used' ? '<i>Ya utilizada</i>' : '') . '</div></div>';
+    foreach ($tix as $n => $t) $h .= '<div class="ticket' . ($t['status'] === 'used' ? ' used' : '') . '" data-ticket="' . e(json_encode(ticket_share_data(ticket_ctx($t['code'])), JSON_UNESCAPED_UNICODE)) . '"><div class="qr" data-qr="' . e(abs_url('c/' . $t['code'])) . '"></div><div class="tinfo"><span>Entrada ' . ($n + 1) . ' de ' . count($tix) . '</span><b>' . e($t['type_name']) . '</b><em>' . e($t['holder_name']) . '</em><code>' . e($t['code']) . '</code>' . ($t['status'] === 'used' ? '<i>Ya utilizada</i>' : '') . '<button type="button" class="tshare noprint" data-tk="compartir">Enviar esta entrada</button></div></div>';
     $h .= '</div><p class="actions noprint">' . ($past ? '' : '<a class="ghost" href="' . e($self . '/ics') . '">Añadir al calendario</a>') . '<button class="ghost" onclick="print()">Imprimir entradas</button>' . ((float)$o['total'] > 0 ? '<a class="ghost" href="' . e($self . '/factura') . '" target="_blank">Ver factura</a>' : '') . '</p>'
         . '<p class="small">Hemos enviado este mismo enlace a ' . e($c['cemail']) . '. Guárdalo: es tu acceso a las entradas.</p>';
 } elseif ($o['status'] === 'pending') {
@@ -57,4 +57,4 @@ if ($o['status'] === 'paid') {
         . '<p><a class="cta" href="' . e(url('evento/' . $c['slug'])) . '">Volver al evento</a></p>';
 }
 $h .= (setting('contact_email') ? '<p class="small noprint">¿Alguna duda? Escríbenos a <a href="mailto:' . e(setting('contact_email')) . '">' . e(setting('contact_email')) . '</a>.</p>' : '') . '</section>';
-site_page('Tu reserva', $h, ['noindex' => true, 'scripts' => '<script src="' . asset('qrcode.js') . '"></script><script>document.querySelectorAll("[data-qr]").forEach(function(el){var q=qrcode(0,"M");q.addData(el.dataset.qr);q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});});</script>']);
+site_page('Tu reserva', $h, ['noindex' => true, 'scripts' => '<script src="' . asset('qrcode.js') . '"></script><script src="' . asset('tickets.js') . '"></script>']);

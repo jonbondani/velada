@@ -1,6 +1,6 @@
 <?php
 // Nucleo: configuracion, base de datos, sesion, permisos y utilidades
-const APP_VER = '1.2.0';
+const APP_VER = '1.3.0';
 define('ROOT', dirname(__DIR__));
 $CONFIG = is_file(ROOT.'/config/config.php') ? require ROOT.'/config/config.php' : null;
 date_default_timezone_set(is_array($CONFIG) ? ($CONFIG['timezone'] ?? 'Europe/Madrid') : 'Europe/Madrid');
@@ -77,6 +77,7 @@ function migrate() {
     // El superusuario es quien instalo la plataforma. El acceso de IA nace apagado.
     if (!val('SELECT COUNT(*) FROM users WHERE is_super=1')) q("UPDATE users SET is_super=1 WHERE id=(SELECT id FROM (SELECT MIN(id) AS id FROM users WHERE role='admin') x)");
     if (!val("SELECT COUNT(*) FROM settings WHERE k='ai_enabled'")) set_setting('ai_enabled', '0');
+    q("UPDATE events SET visibility='public' WHERE visibility=''");
     // Si una actualizacion ha sobrescrito .htaccess, se vuelve a fijar la carpeta de instalacion
     $ht = ROOT . '/.htaccess';
     if (cfg('pretty', true) && PHP_SAPI !== 'cli-server' && is_file($ht) && is_writable($ht)) {
@@ -229,10 +230,8 @@ function csv_out($name, array $head, array $data) {
     }
     exit;
 }
-// Sube un fichero validando tipo real. Devuelve nombre guardado, '' si no hay fichero, o lanza excepcion.
-function upload($field, $dir, array $allowed) {
-    if (empty($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) return '';
-    $f = $_FILES[$field];
+// Guarda un fichero subido validando su tipo real. Devuelve el nombre guardado o lanza excepcion.
+function store_upload(array $f, $dir, array $allowed) {
     if ($f['error'] !== UPLOAD_ERR_OK) throw new RuntimeException('No se pudo subir el fichero (puede que sea demasiado grande).');
     if ($f['size'] > 8 * 1024 * 1024) throw new RuntimeException('El fichero supera los 8 MB.');
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
@@ -241,5 +240,33 @@ function upload($field, $dir, array $allowed) {
     $name = token(12) . '.' . $types[$mime];
     if (!is_dir($dir)) mkdir($dir, 0755, true);
     if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) throw new RuntimeException('No se pudo guardar el fichero. Revisa los permisos de la carpeta.');
+    return $name;
+}
+// Sube un fichero de un campo del formulario. Devuelve nombre guardado, '' si no hay fichero, o lanza excepcion.
+function upload($field, $dir, array $allowed) {
+    if (empty($_FILES[$field]) || is_array($_FILES[$field]['error']) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) return '';
+    return store_upload($_FILES[$field], $dir, $allowed);
+}
+// Sube varios ficheros de un campo multiple (name="fotos[]"). Devuelve [nombres guardados, errores].
+function upload_many($field, $dir, array $allowed, $max = 20) {
+    $out = []; $err = []; $F = $_FILES[$field] ?? null;
+    if (!$F || !is_array($F['error'])) return [$out, $err];
+    foreach ($F['error'] as $i => $e) {
+        if ($e === UPLOAD_ERR_NO_FILE) continue;
+        if (count($out) >= $max) { $err[] = 'Solo se guardan ' . $max . ' ficheros de una vez.'; break; }
+        try { $out[] = store_upload(['error' => $e, 'size' => $F['size'][$i], 'tmp_name' => $F['tmp_name'][$i]], $dir, $allowed); }
+        catch (RuntimeException $x) { $err[] = $F['name'][$i] . ': ' . $x->getMessage(); }
+    }
+    return [$out, $err];
+}
+// Guarda una imagen JPEG recibida como data URL (la genera el editor de publicaciones). Devuelve el nombre o lanza excepcion.
+function store_data_jpeg($dataUrl, $dir) {
+    if (!preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=\s]+)$#', (string)$dataUrl, $m)) throw new RuntimeException('La imagen no ha llegado bien. Vuelve a cargarla.');
+    $bin = base64_decode($m[1], true);
+    if ($bin === false || strlen($bin) < 200 || strlen($bin) > 8 * 1024 * 1024) throw new RuntimeException('La imagen no es válida o supera los 8 MB.');
+    if ((new finfo(FILEINFO_MIME_TYPE))->buffer($bin) !== 'image/jpeg') throw new RuntimeException('La imagen debe ser JPEG.');
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
+    $name = token(12) . '.jpg';
+    if (file_put_contents($dir . '/' . $name, $bin) === false) throw new RuntimeException('No se pudo guardar la imagen. Revisa los permisos de la carpeta.');
     return $name;
 }

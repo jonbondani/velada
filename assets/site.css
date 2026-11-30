@@ -115,3 +115,12 @@ body{font-size:16.5px}.nav{padding:12px 18px}.nav nav{gap:16px;font-size:14px}.n
 .nav,.foot,.noprint,.stickybar,.cta,.eyebrow+h1+.lead{display:none!important}body{background:#fff}.order{padding:0}.ticket{border:1px solid #999}.sheet{margin:0;padding:0}body.invoice{background:#fff}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Galeria de fotos del evento */
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:28px 0}.gallery.n1{grid-template-columns:1fr}.gallery.n2{grid-template-columns:1fr 1fr}
+.gallery a{display:block;border-radius:14px;overflow:hidden;aspect-ratio:4/3;background:#eee}.gallery.n1 a{aspect-ratio:16/9}
+.gallery img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}.gallery a:hover img{transform:scale(1.04)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:100;display:grid;place-items:center;padding:16px;cursor:zoom-out}.zoom img{max-width:100%;max-height:88vh;border-radius:8px}
+.zoom span{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:15px;padding:0 20px}
+.tshare{background:none;border:0;padding:0;margin-top:6px;font:500 14px var(--sans);color:var(--accent);cursor:pointer;text-decoration:underline;justify-self:start}
+@media (max-width:640px){.gallery{grid-template-columns:1fr 1fr}.tshare{justify-self:center}}

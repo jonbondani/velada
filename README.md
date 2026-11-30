@@ -27,13 +27,13 @@ El detalle está en el [manual](docs/manual.md#2-instalación-en-ionos).
 | `assets/` | Estilos y JavaScript |
 | `config/` | Configuración generada por el instalador (no se sube al repositorio) |
 | `storage/` | Documentos privados y registro de errores |
-| `uploads/` | Fotos de los eventos |
+| `uploads/` | Fotos de los eventos e imágenes de las publicaciones |
 | `docs/` | Manual y capturas |
 
 ## Pendiente de validar con servicios reales
 
 - Pago con tarjeta mediante Stripe.
-- Lectura de datos desde Instagram.
+- Publicación directa y lectura de datos en Instagram y Facebook (probadas contra un servidor que imita la API de Meta).
 - Entrega de correos desde el alojamiento.
 - Servidor MCP en un alojamiento real y con asistentes que exigen OAuth.
 

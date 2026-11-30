@@ -54,6 +54,11 @@ case 'web':
 case 'redes':
     $accs = rows('SELECT * FROM social_accounts WHERE active=1 ORDER BY platform');
     if (!$accs) { $h .= '<div class="empty"><b>Aún no hay cuentas de redes dadas de alta.</b><br>Añádelas en Marketing y redes para empezar a medir.<p>' . btn('Ir a Marketing', url('admin/marketing', ['tab' => 'cuentas']), 'primary') . '</p></div>'; break; }
+    // Las cuentas conectadas por API se ponen al dia solas al abrir esta pantalla, como mucho una vez por hora
+    if (social_api_accounts()) {
+        social_autosync(60); $ls = social_last_sync(); $se = setting('social_sync_error');
+        $h .= '<p class="intro">' . ($ls ? 'Datos de las cuentas conectadas actualizados el ' . fdt($ls) . '. Se renuevan solos cada hora.' : 'Las cuentas conectadas todavía no han devuelto datos.') . ' El resto de redes se anota a mano en Marketing.' . ($se ? ' <span class="neg">Último aviso: ' . e($se) . '</span>' : '') . '</p>';
+    } else $h .= '<p class="intro">Estos datos no se actualizan solos: son los que se anotan en Marketing y redes. Si conectas Instagram o Facebook por API en la pestaña Cuentas, sus seguidores y resultados llegarán automáticamente cada hora.</p>';
     $ps = row("SELECT COUNT(*) AS n, COALESCE(SUM(reach),0) AS reach, COALESCE(SUM(likes+comments+shares+saves),0) AS eng, COALESCE(SUM(clicks),0) AS clicks, COALESCE(SUM(spend),0) AS spend FROM social_posts WHERE status='publicado' AND scheduled_at>=?", [$fromDt]);
     $socialSales = 0; foreach (rows("SELECT utm_source, SUM(total) AS t FROM orders WHERE status='paid' AND paid_at>=? AND utm_source<>'' GROUP BY utm_source", [$fromDt]) as $r) if (isset(PLATFORMS[strtolower($r['utm_source'])]) || in_array(channel_label($r['utm_source']), PLATFORMS, true)) $socialSales += (float)$r['t'];
     $h .= '<div class="kpis">' . kpi('Publicaciones', num($ps['n'])) . kpi('Alcance total', num($ps['reach'])) . kpi('Interacciones', num($ps['eng']), $ps['reach'] > 0 ? num(100 * $ps['eng'] / $ps['reach'], 1) . ' % del alcance' : '')

@@ -13,6 +13,7 @@ $c = [
         'ends_at' => ['label' => 'Termina', 'type' => 'datetime'],
         'category' => ['label' => 'Tipo de evento', 'type' => 'select', 'options' => fn() => opts(EVENT_CATS)],
         'status' => ['label' => 'Estado', 'type' => 'select', 'req' => 1, 'options' => EVENT_STATUS, 'default' => 'draft', 'list' => 1, 'badge' => EVENT_BADGE, 'help' => 'Solo los eventos publicados aparecen en la web.'],
+        'visibility' => ['label' => 'Quién puede verlo', 'type' => 'select', 'req' => 1, 'options' => EVENT_VISIBILITY, 'default' => 'public', 'full' => 1, 'help' => 'Un evento privado no sale en la portada ni en buscadores. Puedes emitir sus entradas a mano desde la pestaña "Emitir entradas".'],
         'venue_id' => ['label' => 'Local', 'type' => 'select', 'options' => fn() => pairs('SELECT id, name FROM venues WHERE active=1 ORDER BY name'), 'section' => 'Dónde y con quién', 'list' => 1],
         'partner_id' => ['label' => 'Partner que lo realiza', 'type' => 'select', 'options' => fn() => pairs('SELECT id, name FROM partners WHERE active=1 ORDER BY name'), 'list' => 1, 'short' => 'Partner'],
         'manager_id' => ['label' => 'Responsable interno', 'type' => 'select', 'options' => fn() => pairs("SELECT id, name FROM users WHERE active=1 AND role<>'partner' ORDER BY name")],
@@ -25,7 +26,7 @@ $c = [
         'partner_fee' => ['label' => 'Importe fijo para el partner', 'type' => 'money', 'help' => 'Se suma al porcentaje, si lo hay.'],
         'notes' => ['label' => 'Notas internas', 'type' => 'textarea'],
     ],
-    'cols' => ['Vendidas' => function ($r) { $s = event_stats($r['id']); return '<span class="n">' . $s['sold'] . ((int)$r['capacity'] ? ' / ' . (int)$r['capacity'] : '') . '</span>'; }],
+    'cols' => ['Visible' => fn($r) => $r['visibility'] === 'private' ? badge('Privado') : '<span class="mute">Público</span>', 'Vendidas' => function ($r) { $s = event_stats($r['id']); return '<span class="n">' . $s['sold'] . ((int)$r['capacity'] ? ' / ' . (int)$r['capacity'] : '') . '</span>'; }],
     'validate' => function (array &$d, $rec) {
         if (!strtotime(str_replace('T', ' ', $d['starts_at']))) return 'La fecha de inicio no es válida.';
         if ($d['ends_at'] !== '' && $d['ends_at'] < $d['starts_at']) return 'La hora de fin no puede ser anterior al inicio.';
@@ -39,6 +40,7 @@ $c = [
     'after_save' => fn($id, $d, $new) => log_activity($new ? 'Evento creado' : 'Evento modificado', $d['title']),
     'before_delete' => function ($r) {
         if (val('SELECT COUNT(*) FROM orders WHERE event_id=?', [$r['id']])) throw new RuntimeException('Este evento ya tiene reservas, no se puede eliminar. Puedes marcarlo como cancelado.');
+        foreach (event_images($r['id']) as $im) event_image_delete($im);
         foreach (['ticket_types', 'setup_items', 'tasks', 'staff_assignments'] as $t) q("DELETE FROM $t WHERE event_id=?", [$r['id']]);
     },
 ];
